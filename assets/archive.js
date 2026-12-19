@@ -111,8 +111,10 @@
       }
       if (scrollMode === 'scan' && zones.length) {
         const z = zones[0];
-        const targetTop = z.offsetTop - stage.clientHeight * 0.25;
-        const targetLeft = z.offsetLeft - stage.clientWidth * 0.2;
+        const zr = z.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();
+        const targetTop = stage.scrollTop + (zr.top - sr.top) - stage.clientHeight * 0.25;
+        const targetLeft = stage.scrollLeft + (zr.left - sr.left) - stage.clientWidth * 0.2;
         stage.scrollTo({ top: Math.max(0, targetTop), left: Math.max(0, targetLeft), behavior: 'smooth' });
       }
     }
@@ -138,4 +140,23 @@
       btn.addEventListener('click', () => selectArticle(btn.dataset.art, 'scan'));
     });
   });
+
+  // Скрытая кнопка «Править» для администратора (показывается только если в браузере сохранён токен)
+  if (localStorage.getItem('iskra_gh_token')) {
+    const m = location.pathname.match(/\/(\d{4})\/([^\/]+)\/(?:index\.html)?$/);
+    const nav = document.querySelector('.nav-links');
+    if (m && nav) {
+      const a = document.createElement('a');
+      a.className = 'btn-tool';
+      a.textContent = '✎ Править';
+      a.style.textDecoration = 'none';
+      const curHash = (location.hash || '#p1').replace('#p', '');
+      a.href = '../../admin.html#' + m[1] + '/' + m[2] + '/' + (curHash || '1');
+      a.addEventListener('click', () => {
+        const idx = Array.from(document.querySelectorAll('.page-tab')).findIndex(t => t.classList.contains('active'));
+        a.href = '../../admin.html#' + m[1] + '/' + m[2] + '/' + (idx >= 0 ? idx + 1 : 1);
+      });
+      nav.prepend(a);
+    }
+  }
 })();
