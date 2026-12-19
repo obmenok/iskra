@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поиск — Опаринская искра (1941–1959)</title>
+  <meta name="description" content="Полнотекстовый поиск по архиву газеты Опаринская искра.">
+  <link rel="stylesheet" href="assets/archive.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">
+      <strong>«Опаринская искра»</strong>
+      <span>Архив 1941–1959</span>
+    </a>
+    <nav class="nav-links">
+      <a href="index.html">Все годы</a>
+      <a href="search.html">Поиск по архиву</a>
+      <a href="/">← Все вятские газеты</a>
+      <button class="btn-tool" type="button" onclick="changeFont(-1)" title="Уменьшить шрифт">A−</button>
+      <button class="btn-tool" type="button" onclick="changeFont(1)" title="Увеличить шрифт">A+</button>
+      <button class="btn-tool" type="button" onclick="toggleTheme()" title="Светлая / тёмная тема">Тема</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <div class="kicker">Полнотекстовый поиск по архиву 1941–1959</div>
+    <h1>Поиск по газете «Опаринская искра»</h1>
+    <p>Ищите фамилии, названия деревень, колхозов, сельсоветов и события</p>
+  </div>
+  <link href="pagefind/pagefind-ui.css" rel="stylesheet">
+  <div id="search"></div>
+  <script src="pagefind/pagefind-ui.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.PagefindUI) {
+        new PagefindUI({ element: "#search", showSubResults: true, translations: { placeholder: "Например: Паломицкий, Маромица, Жолобов..." } });
+      } else {
+        document.getElementById('search').innerHTML = '<p style="font-family:sans-serif;color:#666">Индекс Pagefind собирается автоматически при публикации на GitHub Pages (или локально командой <code>npx pagefind --site site</code>).</p>';
+      }
+    });
+  </script>
+</main>
+<footer class="footer">
+  Цифровой архив газеты «Опаринская искра» (1941–1959, Опаринский район Кировской области).<br>
+  Источник сканов: Кировская областная научная библиотека им. А. И. Герцена.
+</footer>
+<script src="assets/archive.js"></script>
+</body>
+</html>

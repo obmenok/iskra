@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Просмотр скана — Опаринская искра</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #141413; color: #ece7dd; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  .bar {
+    position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 10;
+    background: rgba(24, 23, 21, 0.94); border-bottom: 1px solid #35332e;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px;
+  }
+  .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .btn {
+    background: #272521; color: #ece7dd; border: 1px solid #444038; border-radius: 5px;
+    padding: 5px 10px; font-size: 13px; cursor: pointer; text-decoration: none;
+  }
+  .btn:hover { border-color: #d96b78; color: #ffffff; }
+  .stage {
+    position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+    overflow: auto; text-align: center; cursor: grab; padding: 16px;
+  }
+  .stage.dragging { cursor: grabbing; user-select: none; }
+  .stage img { display: inline-block; vertical-align: top; box-shadow: 0 6px 30px rgba(0,0,0,0.6); transition: width 0.08s ease; }
+  .err { margin-top: 80px; color: #e88994; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="title" id="scanTitle">Просмотр скана</div>
+  <div class="tools">
+    <span id="zoomLbl" style="font-size:12px;color:#a69f92;min-width:44px;text-align:right"></span>
+    <button class="btn" id="btnFitH" type="button" title="Вписать по высоте">По экрану</button>
+    <button class="btn" id="btnFitW" type="button" title="По ширине окна">По ширине</button>
+    <button class="btn" id="btnOrig" type="button" title="Оригинальный размер 1:1">1:1</button>
+    <button class="btn" id="btnOut" type="button">−</button>
+    <button class="btn" id="btnIn" type="button">+</button>
+    <a class="btn" id="btnDl" href="#" download>Скачать ↓</a>
+  </div>
+</div>
+<div class="stage" id="stage"><img id="scanImg" alt="Скан газеты"></div>
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const rawSrc = (qs.get('img') || '').trim();
+  const title = (qs.get('title') || 'Просмотр скана').trim();
+  document.title = title + ' — Опаринская искра';
+  document.getElementById('scanTitle').textContent = title;
+
+  const okSrc = rawSrc && (/^(\/|\.\.?\/|https?:\/\/)/i.test(rawSrc));
+  const stage = document.getElementById('stage');
+  const img = document.getElementById('scanImg');
+  const dl = document.getElementById('btnDl');
+  const lbl = document.getElementById('zoomLbl');
+
+  if (!okSrc) {
+    stage.innerHTML = '<div class="err">Некорректный адрес скана.</div>';
+    return;
+  }
+
+  let curW = 0;
+  let natW = 0;
+  let natH = 0;
+
+  function applyW(w) {
+    if (!natW) return;
+    curW = Math.max(300, Math.min(natW * 2.5, Math.round(w)));
+    img.style.width = curW + 'px';
+    img.style.height = 'auto';
+    lbl.textContent = Math.round(curW / natW * 100) + '%';
+  }
+  function fitHeight() {
+    if (!natH) return;
+    const availH = Math.max(200, stage.clientHeight - 36);
+    applyW(natW * (availH / natH));
+  }
+  function fitWidth() {
+    const availW = Math.max(300, stage.clientWidth - 40);
+    applyW(availW);
+  }
+
+  img.addEventListener('load', () => {
+    natW = img.naturalWidth || 2200;
+    natH = img.naturalHeight || 3300;
+    fitHeight();
+  });
+  img.addEventListener('error', () => {
+    stage.innerHTML = '<div class="err">Не удалось загрузить скан: ' + rawSrc + '</div>';
+  });
+  img.src = rawSrc;
+  dl.href = rawSrc;
+
+  document.getElementById('btnFitH').onclick = fitHeight;
+  document.getElementById('btnFitW').onclick = fitWidth;
+  document.getElementById('btnOrig').onclick = () => applyW(natW);
+  document.getElementById('btnIn').onclick = () => applyW(curW * 1.25);
+  document.getElementById('btnOut').onclick = () => applyW(curW / 1.25);
+
+  stage.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
+      e.preventDefault();
+      applyW(curW * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+    }
+  }, { passive: false });
+
+  let drag = false, sx = 0, sy = 0, sl = 0, st = 0;
+  stage.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    drag = true; sx = e.clientX; sy = e.clientY; sl = stage.scrollLeft; st = stage.scrollTop;
+    stage.classList.add('dragging'); e.preventDefault();
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    stage.scrollLeft = sl - (e.clientX - sx);
+    stage.scrollTop = st - (e.clientY - sy);
+  });
+  window.addEventListener('mouseup', () => { drag = false; stage.classList.remove('dragging'); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '+' || e.key === '=') applyW(curW * 1.25);
+    if (e.key === '-') applyW(curW / 1.25);
+    if (e.key === '0') fitHeight();
+  });
+})();
+</script>
+</body>
+</html>
