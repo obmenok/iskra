@@ -161,6 +161,13 @@ def _balance_table_header_colspans(tbl: str) -> str:
     return tbl
 
 
+def format_inline_html(text: str) -> str:
+    esc = html.escape(text)
+    esc = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
+    esc = re.sub(r"&lt;(b|strong)&gt;(.*?)&lt;/\1&gt;", r"<strong>\2</strong>", esc, flags=re.I)
+    return esc
+
+
 def render_article_body(body_txt: str) -> str:
     if not body_txt:
         return ""
@@ -174,12 +181,12 @@ def render_article_body(body_txt: str) -> str:
             pre, rest = re.split(r"(?=<table\b)", blk, maxsplit=1, flags=re.I)
             tbl_m = re.search(r"<table\b[^>]*>.*?</table>", rest, flags=re.I | re.S)
             if pre.strip():
-                out.append(f"<p>{html.escape(pre.strip())}</p>")
+                out.append(f"<p>{format_inline_html(pre.strip())}</p>")
             if tbl_m:
                 out.append(sanitize_html_table(tbl_m.group(0)))
                 post = rest[tbl_m.end() :].strip()
                 if post:
-                    out.append(f"<p>{html.escape(post)}</p>")
+                    out.append(f"<p>{format_inline_html(post)}</p>")
             continue
         lines = [ln.strip() for ln in blk.splitlines() if ln.strip()]
         i = 0
@@ -198,17 +205,17 @@ def render_article_body(body_txt: str) -> str:
                     rows.append(cells)
                 if rows:
                     ncols = max(len(r) for r in rows)
-                    thead = "".join(f"<th>{html.escape(c)}</th>" for c in rows[0] + [""] * (ncols - len(rows[0])))
+                    thead = "".join(f"<th>{format_inline_html(c)}</th>" for c in rows[0] + [""] * (ncols - len(rows[0])))
                     tbody_rows = []
                     for r in rows[1:]:
-                        tds = "".join(f"<td>{html.escape(c)}</td>" for c in r + [""] * (ncols - len(r)))
+                        tds = "".join(f"<td>{format_inline_html(c)}</td>" for c in r + [""] * (ncols - len(r)))
                         tbody_rows.append(f"<tr>{tds}</tr>")
                     out.append(
                         f'<div class="article-table-wrap"><table class="article-table">'
                         f'<thead><tr>{thead}</tr></thead><tbody>{"".join(tbody_rows)}</tbody></table></div>'
                     )
                 continue
-            out.append(f"<p>{html.escape(ln)}</p>")
+            out.append(f"<p>{format_inline_html(ln)}</p>")
             i += 1
     return "".join(out)
 

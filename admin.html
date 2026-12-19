@@ -6,27 +6,28 @@
 <title>Редактор архива — Опаринская искра</title>
 <link rel="stylesheet" href="assets/archive.css">
 <style>
-  body { overflow-x: hidden; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
   .admin-bar {
-    position: sticky; top: 0; z-index: 60;
+    height: 48px; z-index: 60;
     background: var(--surface); border-bottom: 2px solid var(--accent);
-    padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
-    font-family: var(--font-sans); font-size: 13px;
+    padding: 6px 14px; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 10px;
+    font-family: var(--font-sans); font-size: 13px; overflow-x: auto;
   }
-  .admin-bar strong { font-family: var(--font-serif); font-size: 16px; color: var(--accent); margin-right: 4px; }
+  .admin-bar strong { font-family: var(--font-serif); font-size: 16px; color: var(--accent); margin-right: 4px; white-space: nowrap; }
   .admin-bar select, .admin-bar input[type="text"], .admin-bar input[type="password"] {
     background: var(--surface-alt); color: var(--text); border: 1px solid var(--border);
     border-radius: 4px; padding: 4px 8px; font-size: 13px; font-family: var(--font-sans);
   }
   .btn-primary {
     background: var(--accent); color: #fff; border: 1px solid var(--accent);
-    border-radius: 5px; padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 13px;
+    border-radius: 5px; padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 13px; white-space: nowrap;
   }
   .btn-primary:hover { background: var(--accent-hover); }
   .btn-primary:disabled { opacity: 0.55; cursor: default; }
+  .btn-tool { white-space: nowrap; }
   .btn-tool.active { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
   .status-pill {
-    font-size: 12px; padding: 3px 9px; border-radius: 99px;
+    font-size: 12px; padding: 3px 9px; border-radius: 99px; white-space: nowrap;
     background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border);
   }
   .status-pill.dirty { background: #fff3cd; color: #7c4d00; border-color: #f0c36d; }
@@ -35,22 +36,26 @@
 
   .admin-workspace {
     display: grid; grid-template-columns: minmax(420px, 1.12fr) minmax(360px, 0.88fr);
-    gap: 14px; padding: 12px 14px 28px; align-items: start; max-width: 1700px; margin: 0 auto;
+    gap: 12px; padding: 10px 12px; height: calc(100vh - 48px);
+    max-width: 1800px; margin: 0 auto; overflow: hidden;
   }
-  @media (max-width: 1020px) { .admin-workspace { grid-template-columns: 1fr; } }
+  @media (max-width: 1020px) {
+    html, body { overflow: auto; height: auto; }
+    .admin-workspace { grid-template-columns: 1fr; height: auto; overflow: visible; }
+  }
 
   .editor-viewer {
     background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
-    overflow: hidden; position: sticky; top: 56px;
+    overflow: hidden; display: flex; flex-direction: column; height: 100%; min-height: 0;
   }
   .draw-bar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
     padding: 7px 10px; background: var(--surface-alt); border-bottom: 1px solid var(--border);
     font-family: var(--font-sans); font-size: 12px;
   }
   .draw-hint { color: var(--muted); font-size: 12px; margin-left: auto; }
   .editor-stage {
-    position: relative; height: calc(100vh - 150px); min-height: 480px;
+    position: relative; flex: 1; min-height: 0;
     overflow: auto; background: #201f1c; user-select: none;
   }
   .editor-wrap { position: relative; width: 100%; display: inline-block; line-height: 0; }
@@ -94,15 +99,24 @@
     font-weight: 700; pointer-events: none; user-select: none;
   }
 
-  /* Правая колонка — карточки редактирования в стилях сайта */
+  /* Правая колонка — независимая прокрутка с закреплённой шапкой */
   .articles-panel {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
   }
   .panel-top {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 10px 14px; background: var(--surface-alt); border-bottom: 1px solid var(--border);
     font-family: var(--font-sans); font-size: 13px;
   }
+  #articlesList {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 24px;
+  }
+  .btn-mini.active { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
+  .text-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px;
+  }
+  .text-toolbar label { margin-bottom: 0 !important; }
   .art-card {
     border: 1px solid var(--border); border-left: 4px solid transparent;
     border-radius: 5px; padding: 10px 12px; margin-bottom: 12px;
@@ -267,6 +281,8 @@
   // Состояние рисования / перетаскивания
   let dragState = null;
   let polyDraft = null; // [[x,y], ...]
+  let lastEdgeClick = { si: -1, edgeIdx: -1, time: 0 };
+  let cardPreviewSet = new Set(); // индивидуальный предпросмотр для конкретных карточек
 
   const elYear = document.getElementById('selYear');
   const elIssue = document.getElementById('selIssue');
@@ -543,27 +559,29 @@
             if (spaceDown || mode === 'rect' || mode === 'poly') return;
             e.stopPropagation();
             selShapeIdx = si;
+            const [mx, my] = svgPointFromEvent(e);
             if (mode === 'step') {
               pushUndo();
-              const [mx, my] = svgPointFromEvent(e);
               if (insertOrthoStep(pts, i, mx, my)) {
                 markDirty();
                 setMode('edit');
               }
               return;
             }
-            pushUndo();
-            dragState = { type: 'edge', pts, i, j, horiz };
-          });
-          line.addEventListener('dblclick', (e) => {
-            if (mode !== 'edit') return;
-            e.stopPropagation();
-            pushUndo();
-            const [mx, my] = svgPointFromEvent(e);
-            if (insertOrthoStep(pts, i, mx, my)) {
-              markDirty();
-              renderSvg();
+            // Надёжный двойной клик по грани (<360 мс на той же грани -> ступенька 90°!)
+            const now = Date.now();
+            if (mode === 'edit' && lastEdgeClick.si === si && lastEdgeClick.edgeIdx === i && (now - lastEdgeClick.time) < 380) {
+              lastEdgeClick = { si: -1, edgeIdx: -1, time: 0 };
+              pushUndo();
+              if (insertOrthoStep(pts, i, mx, my)) {
+                markDirty();
+                renderSvg();
+                renderArticlesList();
+              }
+              return;
             }
+            lastEdgeClick = { si, edgeIdx: i, time: now };
+            dragState = { type: 'edge', pts, i, j, horiz, startX: e.clientX, startY: e.clientY, moved: false, undoSaved: false };
           });
           elSvg.appendChild(line);
         }
@@ -702,6 +720,11 @@
     }
     const [mx, my] = svgPointFromEvent(e);
     if (dragState.type === 'edge') {
+      if (!dragState.moved) {
+        if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) < 3) return;
+        dragState.moved = true;
+        if (!dragState.undoSaved) { pushUndo(); dragState.undoSaved = true; }
+      }
       const { pts, i, j, horiz } = dragState;
       if (horiz) {
         pts[i][1] = my;
@@ -737,7 +760,14 @@
       if (!spaceDown) elSvg.classList.remove('mode-pan');
       return;
     }
-    if (st.type === 'edge' || st.type === 'vertex') {
+    if (st.type === 'edge') {
+      if (!st.moved) return; // клик без перетаскивания — не перерисовываем DOM, чтобы второй клик сделал ступеньку!
+      const art = curPage().articles[selArtIdx];
+      art._polys[selShapeIdx] = simplifyOrthoPoly(st.pts);
+      markDirty();
+      renderSvg();
+      renderArticlesList();
+    } else if (st.type === 'vertex') {
       const art = curPage().articles[selArtIdx];
       art._polys[selShapeIdx] = simplifyOrthoPoly(st.pts);
       markDirty();
@@ -758,13 +788,51 @@
   });
 
   // ---- Редактор статей справа ----
+  function formatInlineBold(escapedText) {
+    return escapedText
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/&lt;(b|strong)&gt;(.*?)&lt;\/\1&gt;/gi, '<strong>$2</strong>');
+  }
+
   function renderArticlePreviewHtml(text) {
     const chunks = (text || '').split(/\n\s*\n/).map(c => c.trim()).filter(Boolean);
     return chunks.map(ch => {
       if (/<table\b/i.test(ch)) return `<div class="article-table-wrap">${ch}</div>`;
       const esc = ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return `<p>${esc.replace(/\n/g, '<br>')}</p>`;
+      return `<p>${formatInlineBold(esc).replace(/\n/g, '<br>')}</p>`;
     }).join('');
+  }
+
+  function toggleBoldInTextarea(ta, art) {
+    const s = ta.selectionStart;
+    const e = ta.selectionEnd;
+    const val = ta.value;
+    pushUndo();
+    if (s === e) {
+      // Ничего не выделено — вставляем шаблон **жирный** и ставим курсор внутрь
+      ta.value = val.slice(0, s) + '****' + val.slice(e);
+      ta.selectionStart = ta.selectionEnd = s + 2;
+    } else {
+      const sel = val.slice(s, e);
+      // Если уже обёрнуто в **...**, снимаем выделение
+      if (sel.startsWith('**') && sel.endsWith('**') && sel.length > 4) {
+        const inner = sel.slice(2, -2);
+        ta.value = val.slice(0, s) + inner + val.slice(e);
+        ta.selectionStart = s;
+        ta.selectionEnd = s + inner.length;
+      } else if (s >= 2 && val.slice(s - 2, s) === '**' && val.slice(e, e + 2) === '**') {
+        ta.value = val.slice(0, s - 2) + sel + val.slice(e + 2);
+        ta.selectionStart = s - 2;
+        ta.selectionEnd = e - 2;
+      } else {
+        ta.value = val.slice(0, s) + '**' + sel + '**' + val.slice(e);
+        ta.selectionStart = s + 2;
+        ta.selectionEnd = e + 2;
+      }
+    }
+    art.text = ta.value;
+    markDirty();
+    ta.focus();
   }
 
   function renderArticlesList() {
@@ -794,12 +862,14 @@
         ? polys.map(p => p.length === 4 ? '▭' : `⬡${p.length}`).join(' ')
         : 'нет рамки';
 
+      const isCardPreview = previewMode || cardPreviewSet.has(idx);
       card.innerHTML = `
         <div class="art-card-head">
           <span class="art-num">#${idx + 1}</span>
           <span class="art-shapes-badge">${shapeInfo}</span>
           <div class="art-actions">
             <button class="btn-mini" data-act="focus" title="Показать на скане">На скане</button>
+            <button class="btn-mini${isCardPreview ? ' active' : ''}" data-act="preview" title="Предпросмотр этой заметки">👁</button>
             <button class="btn-mini" data-act="split" title="Разделить статью по положению курсора в тексте">✂ Разделить</button>
             ${idx < arts.length - 1 ? '<button class="btn-mini" data-act="merge" title="Объединить со следующей заметкой">⊕ Склеить</button>' : ''}
             <button class="btn-mini" data-act="addbelow" title="Вставить новую заметку ниже">+ Ниже</button>
@@ -813,8 +883,11 @@
           <input class="field-headline" type="text" placeholder="(без заголовка)">
         </div>
         <div class="field-row">
-          <label>Текст статьи (абзацы через пустую строку; поддерживаются HTML-таблицы &lt;table&gt;)</label>
-          ${previewMode ? `<div class="preview-box">${renderArticlePreviewHtml(art.text)}</div>` : '<textarea class="field-text"></textarea>'}
+          <div class="text-toolbar">
+            <label>Текст статьи (жирный: **слово** или кнопка B / Ctrl+B; таблицы &lt;table&gt;)</label>
+            ${isCardPreview ? '' : '<button class="btn-mini" data-act="bold" type="button" title="Жирный шрифт (Ctrl+B)"><b>B</b></button>'}
+          </div>
+          ${isCardPreview ? `<div class="preview-box">${renderArticlePreviewHtml(art.text)}</div>` : '<textarea class="field-text"></textarea>'}
         </div>
         <div class="field-row" style="margin-bottom:0">
           <label>Автор / подпись</label>
@@ -830,6 +903,12 @@
       if (inpT) {
         inpT.value = art.text || '';
         inpT.addEventListener('input', () => { art.text = inpT.value; markDirty(); });
+        inpT.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+            e.preventDefault();
+            toggleBoldInTextarea(inpT, art);
+          }
+        });
       }
       inpH.addEventListener('input', () => { art.headline = inpH.value.trim() || null; markDirty(); });
       inpA.addEventListener('input', () => { art.author = inpA.value.trim() || null; markDirty(); });
@@ -841,6 +920,21 @@
           if (act === 'focus') {
             selectArticle(idx, 0, false);
             scrollScanToArticle(idx);
+          } else if (act === 'bold') {
+            if (inpT) toggleBoldInTextarea(inpT, art);
+          } else if (act === 'preview') {
+            if (previewMode) {
+              previewMode = false;
+              document.getElementById('btnTogglePreview').classList.remove('active');
+              cardPreviewSet.clear();
+            } else if (cardPreviewSet.has(idx)) {
+              cardPreviewSet.delete(idx);
+            } else {
+              cardPreviewSet.add(idx);
+            }
+            const scrollTop = elArtList.scrollTop;
+            renderArticlesList();
+            elArtList.scrollTop = scrollTop;
           } else if (act === 'split') {
             if (!inpT) { alert('Переключитесь из «Предпросмотра» в режим редактирования, поставьте курсор в тексте и нажмите «Разделить».'); return; }
             const pos = inpT.selectionStart;
@@ -1048,6 +1142,7 @@
     selShapeIdx = 0;
     polyDraft = null;
     undoStack = [];
+    cardPreviewSet.clear();
     elPageTabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === idx));
     const p = curPage();
     const imgBase = (issueData.image_base_url || manifest.image_base_url || '/media').replace(/\/$/, '');
