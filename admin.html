@@ -7,11 +7,12 @@
 <link rel="stylesheet" href="assets/archive.css">
 <style>
   html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100vh; }
   .admin-bar {
-    height: 48px; z-index: 60;
+    flex-shrink: 0; z-index: 60;
     background: var(--surface); border-bottom: 2px solid var(--accent);
-    padding: 6px 14px; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 10px;
-    font-family: var(--font-sans); font-size: 13px; overflow-x: auto;
+    padding: 7px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+    font-family: var(--font-sans); font-size: 13px;
   }
   .admin-bar strong { font-family: var(--font-serif); font-size: 16px; color: var(--accent); margin-right: 4px; white-space: nowrap; }
   .admin-bar select, .admin-bar input[type="text"], .admin-bar input[type="password"] {
@@ -35,12 +36,13 @@
   .status-pill.err { background: #fce8e6; color: #c5221f; border-color: #f28b82; }
 
   .admin-workspace {
+    flex: 1; min-height: 0; width: 100%;
     display: grid; grid-template-columns: minmax(420px, 1.12fr) minmax(360px, 0.88fr);
-    gap: 12px; padding: 10px 12px; height: calc(100vh - 48px);
+    gap: 12px; padding: 10px 12px;
     max-width: 1800px; margin: 0 auto; overflow: hidden;
   }
   @media (max-width: 1020px) {
-    html, body { overflow: auto; height: auto; }
+    html, body { overflow: auto; height: auto; display: block; }
     .admin-workspace { grid-template-columns: 1fr; height: auto; overflow: visible; }
   }
 
@@ -923,18 +925,18 @@
           } else if (act === 'bold') {
             if (inpT) toggleBoldInTextarea(inpT, art);
           } else if (act === 'preview') {
-            if (previewMode) {
-              previewMode = false;
-              document.getElementById('btnTogglePreview').classList.remove('active');
-              cardPreviewSet.clear();
-            } else if (cardPreviewSet.has(idx)) {
-              cardPreviewSet.delete(idx);
-            } else {
-              cardPreviewSet.add(idx);
-            }
-            const scrollTop = elArtList.scrollTop;
-            renderArticlesList();
-            elArtList.scrollTop = scrollTop;
+            keepCardAnchored(idx, () => {
+              if (previewMode) {
+                previewMode = false;
+                document.getElementById('btnTogglePreview').classList.remove('active');
+                cardPreviewSet.clear();
+              } else if (cardPreviewSet.has(idx)) {
+                cardPreviewSet.delete(idx);
+              } else {
+                cardPreviewSet.add(idx);
+              }
+              renderArticlesList();
+            });
           } else if (act === 'split') {
             if (!inpT) { alert('Переключитесь из «Предпросмотра» в режим редактирования, поставьте курсор в тексте и нажмите «Разделить».'); return; }
             const pos = inpT.selectionStart;
@@ -1227,12 +1229,28 @@
   elIssue.onchange = () => loadIssue(curYear, elIssue.value, 0);
   elQaOnly.onchange = () => { fillIssuesDropdown(curSlug); if (elIssue.value && elIssue.value !== curSlug) loadIssue(curYear, elIssue.value, 0); };
 
+  // Удерживает нужную карточку на том же вертикальном месте при переключении режима «Предпросмотр»
+  function keepCardAnchored(anchorIdx, fn) {
+    const oldEl = document.getElementById('editor-art-' + anchorIdx);
+    const listTop = elArtList.getBoundingClientRect().top;
+    const oldRelY = oldEl ? (oldEl.getBoundingClientRect().top - listTop) : 12;
+    fn();
+    const newEl = document.getElementById('editor-art-' + anchorIdx);
+    if (newEl) {
+      const newRelY = newEl.getBoundingClientRect().top - elArtList.getBoundingClientRect().top;
+      elArtList.scrollTop += (newRelY - oldRelY);
+    }
+  }
+
   document.querySelectorAll('.draw-bar [data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   document.getElementById('btnAddArtTop').onclick = () => addNewArticle();
   document.getElementById('btnTogglePreview').onclick = (e) => {
-    previewMode = !previewMode;
-    e.target.classList.toggle('active', previewMode);
-    renderArticlesList();
+    const anchorIdx = selArtIdx >= 0 ? selArtIdx : 0;
+    keepCardAnchored(anchorIdx, () => {
+      previewMode = !previewMode;
+      e.target.classList.toggle('active', previewMode);
+      renderArticlesList();
+    });
   };
   document.getElementById('btnDelShape').onclick = () => {
     if (!issueData) return;
