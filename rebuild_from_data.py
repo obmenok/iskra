@@ -308,21 +308,15 @@ def render_issue_from_data(data: dict) -> str:
                     if has_box
                     else ""
                 )
-                ad_flag = is_classified_ad(a, pnum, len(pgs))
-                ad_cls = " is-ad" if ad_flag else ""
-                if ad_flag and not h_txt:
-                    head_left = '<span class="ad-pill">Объявление / извещение</span>'
-                    ad_top = ""
-                elif ad_flag:
-                    ad_top = '<div style="margin-bottom:4px"><span class="ad-pill">Объявление / извещение</span></div>'
-                    head_left = f"<h2>{html.escape(h_txt)}</h2>"
+                if h_txt:
+                    head_row = f'<div class="article-head-row"><h2>{html.escape(h_txt)}</h2>{locate_btn}</div>'
+                elif locate_btn:
+                    head_row = f'<div class="article-head-row" style="margin-bottom:4px">{locate_btn}</div>'
                 else:
-                    ad_top = ""
-                    head_left = f"<h2>{html.escape(h_txt)}</h2>" if h_txt else f"<h2>Заметка {a_idx}</h2>"
-                head_row = f'<div class="article-head-row">{head_left}{locate_btn}</div>'
+                    head_row = ""
                 p_els = render_article_body(body_txt)
                 au_el = f'<div class="article-author">{html.escape(au_txt)}</div>' if au_txt else ""
-                art_html.append(f'<article class="article-item{ad_cls}" id="{art_id}">{ad_top}{head_row}{p_els}{au_el}</article>')
+                art_html.append(f'<article class="article-item" id="{art_id}">{head_row}{p_els}{au_el}</article>')
 
             hint_zones = " · кликните по заметке на скане, чтобы перейти к тексту" if zone_shapes else ""
             badge = f'<div class="ocr-badge">Распознано: {html.escape(engine_lbl)}{pr_lbl} · статей: {len(arts)}{hint_zones}</div>'
