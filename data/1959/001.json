@@ -53,7 +53,7 @@
       "page_num": 2,
       "engine": "ds:deepseek-v4.1-flash-1214",
       "is_proofread": false,
-      "manual_edited": false,
+      "manual_edited": true,
       "qa_flags": "",
       "articles": [
         {
@@ -64,16 +64,10 @@
             [
               34,
               23,
-              980,
+              988.5,
               988
             ]
           ]
-        },
-        {
-          "headline": "Выходные данные",
-          "author": null,
-          "text": "ОПАРИНСКАЯ ИСКРА\n2 января 1959 г. № 1 (2264)",
-          "boxes": []
         }
       ]
     },
