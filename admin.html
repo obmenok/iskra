@@ -157,10 +157,21 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px;
   }
   .field-text {
-    width: 100%; min-height: 110px; font-family: var(--font-serif); font-size: 15px; line-height: 1.5;
+    display: block; width: 100%; height: 110px; min-height: 70px; font-family: var(--font-serif); font-size: 15px; line-height: 1.5;
     color: var(--text); background: var(--surface); border: 1px solid var(--border);
-    border-radius: 4px; padding: 7px 9px; resize: vertical;
+    border-radius: 4px 4px 0 0; padding: 7px 9px; resize: vertical;
   }
+  .text-resize-bar {
+    height: 10px; background: var(--surface-alt); border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 4px 4px; cursor: ns-resize; display: flex; align-items: center; justify-content: center;
+    user-select: none; transition: background 0.12s;
+  }
+  .text-resize-bar::after {
+    content: ""; width: 34px; height: 3px; border-radius: 2px; background: var(--border);
+  }
+  .text-resize-bar:hover, .text-resize-bar.dragging { background: rgba(139, 38, 53, 0.12); }
+  .text-resize-bar:hover::after, .text-resize-bar.dragging::after { background: var(--accent); }
+  .text-toolbar-btns { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
   .preview-box {
     border: 1px dashed var(--border); border-radius: 4px; padding: 10px 12px;
     background: var(--bg); font-family: var(--font-serif); font-size: 15px; line-height: 1.55;
@@ -797,12 +808,41 @@
   }
 
   function renderArticlePreviewHtml(text) {
-    const chunks = (text || '').split(/\n\s*\n/).map(c => c.trim()).filter(Boolean);
-    return chunks.map(ch => {
-      if (/<table\b/i.test(ch)) return `<div class="article-table-wrap">${ch}</div>`;
-      const esc = ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return `<p>${formatInlineBold(esc).replace(/\n/g, '<br>')}</p>`;
+    const parts = (text || '').split(/(<table\b[\s\S]*?<\/table>)/i).filter(Boolean);
+    return parts.map(part => {
+      if (/^<table\b/i.test(part.trim())) {
+        const styled = part.replace(/<table\b([^>]*)>/i, (m, attrs) =>
+          /\bclass=/i.test(attrs) ? m : `<table class="article-table"${attrs}>`
+        );
+        return `<div class="article-table-wrap">${styled}</div>`;
+      }
+      const chunks = part.split(/\n\s*\n/).map(c => c.trim()).filter(Boolean);
+      return chunks.map(ch => {
+        const esc = ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `<p>${formatInlineBold(esc).replace(/\n/g, '<br>')}</p>`;
+      }).join('');
     }).join('');
+  }
+
+  function insertPlainTableInTextarea(ta, art) {
+    const s = ta.selectionStart;
+    const e = ta.selectionEnd;
+    const val = ta.value;
+    pushUndo();
+    const tpl =
+      '<table>\n' +
+      '<tr><td>Ячейка 1</td><td>Ячейка 2</td></tr>\n' +
+      '<tr><td>Ячейка 3</td><td>Ячейка 4</td></tr>\n' +
+      '</table>';
+    const prefix = (s > 0 && !val.slice(0, s).endsWith('\n\n')) ? (val[s - 1] === '\n' ? '\n' : '\n\n') : '';
+    const suffix = (e < val.length && !val.slice(e).startsWith('\n')) ? '\n\n' : '';
+    ta.value = val.slice(0, s) + prefix + tpl + suffix + val.slice(e);
+    const firstCellStart = s + prefix.length + '<table>\n<tr><td>'.length;
+    ta.selectionStart = firstCellStart;
+    ta.selectionEnd = firstCellStart + 'Ячейка 1'.length;
+    art.text = ta.value;
+    markDirty();
+    ta.focus();
   }
 
   function toggleBoldInTextarea(ta, art) {
@@ -906,10 +946,16 @@
         </div>
         <div class="field-row">
           <div class="text-toolbar">
-            <label>Текст статьи (жирный: **слово** или кнопка B / Ctrl+B; таблицы &lt;table&gt;)</label>
-            ${isCardPreview ? '' : '<button class="btn-mini" data-act="bold" type="button" title="Жирный шрифт (Ctrl+B)"><b>B</b></button>'}
+            <label>Текст статьи (жирный: **слово** / Ctrl+B; таблицы &lt;table&gt;)</label>
+            ${isCardPreview ? '' : `<div class="text-toolbar-btns">
+              <button class="btn-mini" data-act="bold" type="button" title="Жирный шрифт (Ctrl+B)"><b>B</b></button>
+              <button class="btn-mini" data-act="table" type="button" title="Вставить заготовку таблицы без заголовка">⊞ Таблица</button>
+              <button class="btn-mini" data-act="fittext" type="button" title="Растянуть поле по высоте текста / свернуть обратно">⇕</button>
+            </div>`}
           </div>
-          ${isCardPreview ? `<div class="preview-box">${renderArticlePreviewHtml(art.text)}</div>` : '<textarea class="field-text"></textarea>'}
+          ${isCardPreview
+            ? `<div class="preview-box">${renderArticlePreviewHtml(art.text)}</div>`
+            : '<textarea class="field-text"></textarea><div class="text-resize-bar" title="Потяните вверх или вниз, чтобы изменить высоту поля"></div>'}
         </div>
         <div class="field-row" style="margin-bottom:0">
           <label>Автор / подпись</label>
@@ -920,16 +966,43 @@
       const inpH = card.querySelector('.field-headline');
       const inpA = card.querySelector('.field-author');
       const inpT = card.querySelector('.field-text');
+      const resizeBar = card.querySelector('.text-resize-bar');
       inpH.value = art.headline || '';
       inpA.value = art.author || '';
       if (inpT) {
         inpT.value = art.text || '';
+        if (art._textH) inpT.style.height = art._textH + 'px';
         inpT.addEventListener('input', () => { art.text = inpT.value; markDirty(); });
+        inpT.addEventListener('mouseup', () => {
+          const h = Math.round(inpT.getBoundingClientRect().height);
+          if (h > 65 && Math.abs(h - 110) > 4) art._textH = h;
+        });
         inpT.addEventListener('keydown', (e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
             e.preventDefault();
             toggleBoldInTextarea(inpT, art);
           }
+        });
+      }
+      if (resizeBar && inpT) {
+        resizeBar.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const startY = e.clientY;
+          const startH = inpT.getBoundingClientRect().height;
+          resizeBar.classList.add('dragging');
+          const onMove = (ev) => {
+            const newH = Math.max(70, Math.min(1200, Math.round(startH + (ev.clientY - startY))));
+            inpT.style.height = newH + 'px';
+            art._textH = newH;
+          };
+          const onUp = () => {
+            resizeBar.classList.remove('dragging');
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+          };
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
         });
       }
       inpH.addEventListener('input', () => { art.headline = inpH.value.trim() || null; markDirty(); });
@@ -944,6 +1017,21 @@
             scrollScanToArticle(idx);
           } else if (act === 'bold') {
             if (inpT) toggleBoldInTextarea(inpT, art);
+          } else if (act === 'table') {
+            if (inpT) insertPlainTableInTextarea(inpT, art);
+          } else if (act === 'fittext') {
+            if (inpT) {
+              const curH = Math.round(inpT.getBoundingClientRect().height);
+              if (curH > 140 && art._textH) {
+                art._textH = null;
+                inpT.style.height = '110px';
+              } else {
+                inpT.style.height = 'auto';
+                const targetH = Math.max(150, Math.min(900, inpT.scrollHeight + 14));
+                inpT.style.height = targetH + 'px';
+                art._textH = targetH;
+              }
+            }
           } else if (act === 'preview') {
             keepCardAnchored(idx, () => {
               if (previewMode) {
@@ -1194,8 +1282,8 @@
       curPage().manual_edited = true;
       curPage().qa_flags = '';
 
-      // Собираем чистую копию JSON без служебного _polys
-      const cleanData = JSON.parse(JSON.stringify(issueData, (k, v) => k === '_polys' ? undefined : v));
+      // Собираем чистую копию JSON без служебных _polys и _textH
+      const cleanData = JSON.parse(JSON.stringify(issueData, (k, v) => (k === '_polys' || k === '_textH') ? undefined : v));
       const jsonStr = JSON.stringify(cleanData, null, 2);
       const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
 
@@ -1312,7 +1400,7 @@
     if (!issueData) return;
     for (const p of issueData.pages) syncBoxesFromPolys(p);
     curPage().manual_edited = true;
-    const clean = JSON.parse(JSON.stringify(issueData, (k, v) => k === '_polys' ? undefined : v));
+    const clean = JSON.parse(JSON.stringify(issueData, (k, v) => (k === '_polys' || k === '_textH') ? undefined : v));
     const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
