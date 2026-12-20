@@ -842,9 +842,29 @@
     if (!issueData) return;
     const page = curPage();
     const arts = page.articles || [];
-    elPageMeta.textContent = `Полоса ${page.page_num} · статей: ${arts.length}` +
-      (page.manual_edited ? ' · ред. вручную' : '') +
-      (page.qa_flags ? ' · QA: ' + page.qa_flags : '');
+    elPageMeta.innerHTML = '';
+    const metaTxt = document.createElement('span');
+    metaTxt.textContent = `Полоса ${page.page_num} · статей: ${arts.length}` +
+      (page.manual_edited ? ' · ред. вручную' : '');
+    elPageMeta.appendChild(metaTxt);
+    if (page.qa_flags) {
+      const qaSpan = document.createElement('span');
+      qaSpan.style.cssText = 'margin-left:8px;color:#b45309;font-weight:600';
+      qaSpan.textContent = 'QA: ' + page.qa_flags;
+      elPageMeta.appendChild(qaSpan);
+      const qaBtn = document.createElement('button');
+      qaBtn.type = 'button';
+      qaBtn.className = 'btn-mini';
+      qaBtn.style.marginLeft = '6px';
+      qaBtn.textContent = '✓ Снять QA';
+      qaBtn.title = 'Снять флаг QA после проверки (не забудьте сохранить в GitHub)';
+      qaBtn.onclick = () => {
+        page.qa_flags = '';
+        markDirty();
+        renderArticlesList();
+      };
+      elPageMeta.appendChild(qaBtn);
+    }
 
     if (!arts.length) {
       elArtList.innerHTML = '<div class="pending-note">На этой полосе ещё нет заметок. Нажмите «+ Новая заметка» выше.</div>';
@@ -1169,9 +1189,10 @@
     setStatus('Сохраняю в GitHub…');
 
     try {
-      // Синхронизируем полигоны -> boxes и помечаем текущую полосу как отредактированную вручную
+      // Синхронизируем полигоны -> boxes, помечаем полосу как проверенную вручную и снимаем её QA-флаг
       for (const p of issueData.pages) syncBoxesFromPolys(p);
       curPage().manual_edited = true;
+      curPage().qa_flags = '';
 
       // Собираем чистую копию JSON без служебного _polys
       const cleanData = JSON.parse(JSON.stringify(issueData, (k, v) => k === '_polys' ? undefined : v));

@@ -377,6 +377,8 @@ def main():
         print("data/ directory not found, skipping rebuild.")
         return
     rebuilt = 0
+    qa_entries = []
+    qa_by_issue = {}
     for jf in sorted(DATA_DIR.glob("*/*.json")):
         data = json.loads(jf.read_text(encoding="utf-8"))
         yr = data["year"]
@@ -385,7 +387,44 @@ def main():
         out_html.parent.mkdir(parents=True, exist_ok=True)
         out_html.write_text(render_issue_from_data(data), encoding="utf-8")
         rebuilt += 1
-    print(f"Rebuilt {rebuilt} issue HTML pages from data/*.json")
+
+        has_qa = False
+        for p in data.get("pages") or []:
+            fl = (p.get("qa_flags") or "").strip()
+            if fl:
+                has_qa = True
+                qa_entries.append((yr, slug, p["page_num"], fl, p.get("engine") or ""))
+        qa_by_issue[(str(yr), str(slug))] = has_qa
+
+    # Обновляем флаг qa в data/manifest.json (чтобы [QA] исчезал из списка в admin.html)
+    manifest_p = DATA_DIR / "manifest.json"
+    if manifest_p.exists():
+        man = json.loads(manifest_p.read_text(encoding="utf-8"))
+        for yr_s, items in (man.get("years") or {}).items():
+            for it in items:
+                key = (str(yr_s), str(it.get("slug")))
+                if key in qa_by_issue:
+                    it["qa"] = qa_by_issue[key]
+        manifest_p.write_text(json.dumps(man, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    # Пересобираем qa_review.html с актуальным списком флагов
+    qa_rows = "".join(
+        f'<tr><td><a href="{y}/{html.escape(s)}/index.html#p{p}">{y} / № {html.escape(s)} / стр. {p}</a></td>'
+        f"<td>{html.escape(fl)}</td><td>{html.escape(eng)}</td></tr>"
+        for y, s, p, fl, eng in qa_entries
+    )
+    qa_body = f"""<main class="wrap">
+  <h1>Контроль качества OCR ({len(qa_entries)} отмеченных полос)</h1>
+  <table style="width:100%;border-collapse:collapse;font-family:sans-serif;font-size:14px">
+    <thead><tr><th align="left">Полоса</th><th align="left">Флаги QA</th><th align="left">Модель</th></tr></thead>
+    <tbody>{qa_rows or '<tr><td colspan="3">Проблемных полос пока нет.</td></tr>'}</tbody>
+  </table>
+</main>"""
+    (ROOT / "qa_review.html").write_text(
+        page_shell("QA-контроль — Опаринская искра", "Список полос с флагами контроля качества.", qa_body, prefix=""),
+        encoding="utf-8",
+    )
+    print(f"Rebuilt {rebuilt} issue HTML pages from data/*.json (QA flags remaining: {len(qa_entries)})")
 
 
 if __name__ == "__main__":
