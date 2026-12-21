@@ -15,23 +15,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Rebuild issue HTML from edited data/*.json
+        run: python3 rebuild_from_data.py
+      - name: Build Pagefind search index
+        run: npx -y pagefind --site . --glob "**/*.html" --force-language ru
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Rebuild issue HTML from edited data/*.json
-        run: python3 rebuild_from_data.py
-      - name: Build Pagefind search index
-        run: npx -y pagefind --site . --glob "**/*.html" --force-language ru
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
+      - name: Wait briefly for artifact metadata indexing
+        run: sleep 3
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
