@@ -18,7 +18,7 @@
       "page_num": 1,
       "engine": "gemini-3.1-flash-lite",
       "is_proofread": false,
-      "manual_edited": false,
+      "manual_edited": true,
       "qa_flags": "",
       "articles": [
         {
@@ -98,7 +98,7 @@
       "page_num": 2,
       "engine": "gemini-3.1-flash-lite",
       "is_proofread": false,
-      "manual_edited": false,
+      "manual_edited": true,
       "qa_flags": "",
       "articles": [
         {
@@ -269,7 +269,7 @@
       "page_num": 3,
       "engine": "gemini-3.1-flash-lite",
       "is_proofread": false,
-      "manual_edited": false,
+      "manual_edited": true,
       "qa_flags": "",
       "articles": [
         {
