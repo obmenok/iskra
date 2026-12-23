@@ -320,6 +320,11 @@
 
   function markDirty() {
     dirty = true;
+    if (issueData && curPage()) {
+      const was = curPage()._edited;
+      curPage()._edited = true;
+      if (!was) renderPageTabs();
+    }
     setStatus('Есть несохранённые правки', 'dirty');
   }
 
@@ -1240,7 +1245,8 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn-tool' + (idx === curPageIdx ? ' active' : '');
-      b.textContent = 'П.' + p.page_num;
+      b.textContent = 'П.' + p.page_num + (p._edited ? ' •' : '');
+      b.title = p._edited ? 'Есть несохранённые правки на этой полосе' : '';
       b.onclick = () => switchPage(idx);
       elPageTabs.appendChild(b);
     });
@@ -1277,13 +1283,19 @@
     setStatus('Сохраняю в GitHub…');
 
     try {
-      // Синхронизируем полигоны -> boxes, помечаем полосу как проверенную вручную и снимаем её QA-флаг
-      for (const p of issueData.pages) syncBoxesFromPolys(p);
-      curPage().manual_edited = true;
-      curPage().qa_flags = '';
+      // Синхронизируем полигоны -> boxes и помечаем ВСЕ отредактированные полосы выпуска (и текущую)
+      const editedNums = [];
+      for (const p of issueData.pages) {
+        syncBoxesFromPolys(p);
+        if (p._edited || p === curPage()) {
+          p.manual_edited = true;
+          p.qa_flags = '';
+          editedNums.push('p' + p.page_num);
+        }
+      }
 
-      // Собираем чистую копию JSON без служебных _polys и _textH
-      const cleanData = JSON.parse(JSON.stringify(issueData, (k, v) => (k === '_polys' || k === '_textH') ? undefined : v));
+      // Собираем чистую копию JSON без служебных _polys, _textH и _edited
+      const cleanData = JSON.parse(JSON.stringify(issueData, (k, v) => (k === '_polys' || k === '_textH' || k === '_edited') ? undefined : v));
       const jsonStr = JSON.stringify(cleanData, null, 2);
       const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
 
@@ -1303,7 +1315,7 @@
       }
 
       const body = {
-        message: `Manual edit ${curYear}/${curSlug} p${curPage().page_num} via web admin`,
+        message: `Manual edit ${curYear}/${curSlug} ${editedNums.join(',')} via web admin`,
         content: b64,
         branch,
       };
@@ -1323,7 +1335,9 @@
         throw new Error(`HTTP ${putRes.status}: ${errJson.message || 'ошибка доступа (проверьте права Contents: Read & write)'}`);
       }
       dirty = false;
-      setStatus('Сохранено в GitHub ✓ (сайт пересоберётся за ~1 мин)', 'ok');
+      for (const p of issueData.pages) p._edited = false;
+      renderPageTabs();
+      setStatus(`Сохранено в GitHub ✓ (${editedNums.join(', ')}) — сайт пересоберётся за ~1 мин`, 'ok');
       renderArticlesList();
     } catch (e) {
       setStatus('Ошибка GitHub: ' + e.message, 'err');
@@ -1398,15 +1412,24 @@
   document.getElementById('btnSaveGh').onclick = saveToGitHub;
   document.getElementById('btnDownload').onclick = () => {
     if (!issueData) return;
-    for (const p of issueData.pages) syncBoxesFromPolys(p);
-    curPage().manual_edited = true;
-    const clean = JSON.parse(JSON.stringify(issueData, (k, v) => (k === '_polys' || k === '_textH') ? undefined : v));
+    for (const p of issueData.pages) {
+      syncBoxesFromPolys(p);
+      if (p._edited || p === curPage()) {
+        p.manual_edited = true;
+        p.qa_flags = '';
+      }
+    }
+    const clean = JSON.parse(JSON.stringify(issueData, (k, v) => (k === '_polys' || k === '_textH' || k === '_edited') ? undefined : v));
     const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${curYear}_${curSlug}.json`;
     a.click();
   };
+
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   // Модалка токена
   const elModal = document.getElementById('tokenModal');
